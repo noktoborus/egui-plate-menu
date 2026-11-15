@@ -22,7 +22,7 @@ eframe = { version = "0.37", default-features = false, features = ["accesskit", 
 egui = { version = "0.37", features = ["default_fonts", "monochrome_emoji_fonts"] }
 egui_kittest = { version = "0.37", features = ["eframe", "wgpu", "snapshot"] }
 
-# Fat LTO in one unit of code (`RULE rust.lto` of /workspace/AGENTS.md).
+# Fat LTO in one unit of code (`RULE build.lto` of AGENTS.md).
 [profile.release]
 lto = "fat"
 codegen-units = 1

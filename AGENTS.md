@@ -16,10 +16,12 @@ READ   RULE is binding. WHY is context, not negotiable. EX is literal.
 RULE product = egui-plate-menu, an egui widget: a menu of wide plates, walked by
      the keys and the pointer and searched by typing
 REF  README.md
-RULE users = zyterm and obusina, each through git at one commit (`rev`)
-WHY  one menu, one egui; two copies drift apart
-THEN a change for one user keeps the other working; a behaviour one of them
-     does not want is an option of the menu, its default the old behaviour
+RULE users : the applications take the crate through git at one commit
+     (`rev`)
+WHY  one menu, one egui; copies drift apart
+THEN a change for one application keeps the others working; a behaviour
+     one of them does not want is an option of the menu, its default the
+     old behaviour
 RULE lang = rust, edition 2024
 RULE toolkit = egui; `default_fonts` is left to the application
 RULE license = MIT
@@ -37,10 +39,7 @@ REF  .github/workflows/pages.yml, demo/Trunk.toml
 RULE demo.loading : the page shows how much of the module has loaded
 REF  demo/loading.mjs
 RULE demo.profile = `wasm-release`: the release, `opt-level = "z"`
-RULE demo.check : trunk does not run here, it needs a newer glibc
-THEN check the page by `cargo build -p egui-plate-menu-demo --target
-     wasm32-unknown-unknown --profile wasm-release`, then
-     `/opt/wasm-bindgen-0.2.129/wasm-bindgen --target web` on the module
+RULE demo.check = `trunk build --release` in demo/
 
 ## Code
 
@@ -52,7 +51,6 @@ RULE module.subject : one module is one subject
 RULE docs.deny = `#![deny(missing_docs)]`; every public item is documented
 RULE comment.body : no inline comments inside a function body
 RULE build.lto = `lto = "fat"`, `codegen-units = 1` in `[profile.release]`
-     (/workspace/AGENTS.md, `RULE rust.lto`)
 RULE format = `cargo fmt`, rustfmt with its defaults
 RULE keys.table : a key the menu takes is a row of `KEYS`, with its `Walk`
 WHY  a caller lists the keys of its window from the table; a key read
@@ -65,7 +63,8 @@ REF  src/keys.rs
 
 RULE doc.readme : README.md says what the menu does now: the calls, the keys,
      the pointer, with pictures
-RULE text.lang = simplified english (/workspace/AGENTS.md, `RULE text.lang`)
+RULE text.lang = simplified english: short sentences, common words, one
+     idea per sentence
 RULE doc.picture : a picture of the README is one its picture test rendered
 THEN `img/<name>.png`, named in the README by `[picture-<name>]`; `build.rs`
      writes the labels as `data:` URLs for rustdoc
