@@ -63,7 +63,7 @@ impl Default for Demo {
 impl Demo {
     /// Opens the menu as the switches say.
     fn open(&mut self) {
-        let mut menu = PlateMenu::new().with_beside(self.beside);
+        let mut menu = PlateMenu::new().auto_group(0.5).with_beside(self.beside);
         menu = match self.plates {
             Plates::Auto => menu,
             Plates::Five => menu.max_plates(5),
@@ -121,6 +121,7 @@ impl Demo {
         ui.separator();
 
         let shape = &mut self.shape;
+        ui.checkbox(&mut shape.groups, "Group long lists (half the window)");
         ui.label(egui::RichText::new("Entries").strong());
         for set in Set::ALL {
             ui.radio_value(&mut shape.set, set, set.name());

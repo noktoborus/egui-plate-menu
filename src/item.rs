@@ -35,6 +35,8 @@ pub struct MenuItem {
     /// True while an entry carrying entries of its own is chosen rather than
     /// stepped into.
     pub choosable: bool,
+    /// Optional group identifier and label for automatic grouping.
+    pub group: Option<(String, String)>,
     /// Entries one step deeper.
     pub children: Vec<MenuItem>,
     /// Identifier of the entry the selection lands on when this one is stepped
@@ -61,11 +63,19 @@ impl MenuItem {
             full: String::new(),
             enabled: true,
             choosable: false,
+            group: None,
             children: Vec::new(),
             opens_at: String::new(),
             notice: None,
             separator: false,
         }
+    }
+
+    /// Marks a top-level entry for [automatic grouping](crate::PlateMenu::auto_group).
+    /// Use a stable group id distinct from every entry id.
+    pub fn group(mut self, id: impl Into<String>, label: impl Into<String>) -> Self {
+        self.group = Some((id.into(), label.into()));
+        self
     }
 
     /// A line between entries.

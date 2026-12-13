@@ -119,6 +119,28 @@ impl MenuState {
         self.resting = resting;
     }
 
+    /// A change of groups moves both entries and their parents to new paths.
+    pub(crate) fn regroup(&mut self, items: Vec<MenuItem>) {
+        let level = self.level();
+        let selected = self.selection().and_then(|i| self.rows().get(i).cloned());
+        self.items = items;
+        self.path.clear();
+        for parent in level.iter().rev() {
+            if self.enter(parent) {
+                break;
+            }
+        }
+        self.rest();
+        if let Some(row) = selected {
+            if row.back && self.level().last() == level.last() && !self.path.is_empty() {
+                self.selected = 0;
+                self.resting = false;
+            } else if !row.back {
+                self.select_deep(&row.id);
+            }
+        }
+    }
+
     /// Text typed so far.
     pub fn query(&self) -> &str {
         &self.query

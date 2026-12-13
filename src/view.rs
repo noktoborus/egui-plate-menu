@@ -1,5 +1,6 @@
 //! Drawing the menu and reading the keyboard and the pointer.
 
+mod groups;
 mod whole;
 
 use crate::detail::Detail;
@@ -102,6 +103,7 @@ pub struct PlateMenu {
     beside_at_open: Beside,
     finger: bool,
     max_plates: Option<usize>,
+    groups: groups::Groups,
     rect: Rect,
     /// Where the notice stood in the last frame: a widget of the caller
     /// there keeps its drags and, while it holds the focus, its keys.
@@ -166,6 +168,7 @@ impl PlateMenu {
             beside_at_open: Beside::default(),
             finger: false,
             max_plates: None,
+            groups: groups::Groups::default(),
             rect: Rect::NOTHING,
             notice_rect: Rect::NOTHING,
             frames: 0,
@@ -183,6 +186,14 @@ impl PlateMenu {
     /// Identifier of the area, for a second menu in the same window.
     pub fn with_id(mut self, id: impl std::hash::Hash + std::fmt::Debug) -> Self {
         self.id = Id::unique(id);
+        self
+    }
+
+    /// Groups marked entries when their list exceeds this share of the window height.
+    /// Use a fraction in (0, 1]. A single group stays flat. Off by default.
+    pub fn auto_group(mut self, share: f32) -> Self {
+        assert!(share > 0.0 && share <= 1.0);
+        self.groups.share = share;
         self
     }
 
@@ -258,6 +269,7 @@ impl PlateMenu {
 
         self.notice = None;
         self.beside = self.beside_at_open;
+        self.groups.reset(&items);
         let mut state = MenuState::new(items);
         state.rest();
         self.state = Some(state);
@@ -327,7 +339,7 @@ impl PlateMenu {
             return Err(MenuError::Closed);
         };
 
-        state.refill(items);
+        self.groups.refill(state, items);
         self.layout = None;
         self.generation = None;
         Ok(())
@@ -356,6 +368,7 @@ impl PlateMenu {
     /// Closes the menu without choosing anything.
     pub fn close(&mut self) {
         self.state = None;
+        self.groups.reset(&[]);
         self.search_from = None;
     }
 
@@ -391,7 +404,11 @@ impl PlateMenu {
     /// time the caller is told about it, and the modifiers of the frame after
     /// are the modifiers of another moment.
     pub fn show(&mut self, context: &Context) -> Option<Chosen> {
-        self.state.as_ref()?;
+        if self.groups.update(context, self.state.as_mut()?) {
+            self.layout = None;
+            self.generation = None;
+            self.first = 0;
+        }
 
         let held = context.input(|input| input.modifiers);
         if let Some(finger) =

@@ -32,11 +32,19 @@ fn frame(context: &egui::Context, menu: &mut PlateMenu, asked: bool) {
 }
 ```
 
+Mark entries with `MenuItem::new(id, label).group("files", "Files")`.
+Use a unique group id, separate from entry ids. With
+`PlateMenu::new().auto_group(0.5)`, a short list keeps its original order.
+A longer list shows each group at its first entry, with a count. Untagged
+entries stay at the top level. A single group stays flat. The menu checks
+the height again on resize and when entries change.
+
 ### `PlateMenu`
 
 | call | what it does |
 | --- | --- |
 | `new()`, `with_id(id)` | a closed menu; another id for a second one in the window |
+| `auto_group(0.5)` | show groups when the list takes more than half the window height |
 | `max_plates(n)` | plates at once; default is what `HEIGHT_SHARE` of the window holds, less the two strips when not all fit |
 | `open(items)` | opens with no entry selected: `Enter` chooses nothing until a key, a click or a query selects one; resets `notice` and `beside` |
 | `open_at(items, id)` | opens on that entry, in the level that carries it; on none when no entry carries it |

@@ -47,6 +47,7 @@ pub enum LevelNotice {
 /// The switches of the panel that shape the entries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shape {
+    pub groups: bool,
     pub set: Set,
     pub icons: bool,
     pub details: Details,
@@ -63,6 +64,7 @@ pub struct Shape {
 impl Default for Shape {
     fn default() -> Self {
         Self {
+            groups: false,
             set: Set::Commands,
             icons: true,
             details: Details::Text,
@@ -79,12 +81,23 @@ impl Default for Shape {
 
 /// The entries the switches ask for.
 pub fn entries(shape: &Shape) -> Vec<MenuItem> {
-    match shape.set {
+    let items = match shape.set {
         Set::Commands => commands(shape),
         Set::Tree => tree(shape),
         Set::Long => long(shape),
         Set::Wholes => wholes(shape),
+    };
+    if !shape.groups {
+        return items;
     }
+    items
+        .into_iter()
+        .enumerate()
+        .map(|(index, item)| {
+            let n = index / 5 + 1;
+            item.group(format!("group-{n}"), format!("Group {n}"))
+        })
+        .collect()
 }
 
 /// An entry with the icon, the detail and the hint the switches ask for.
