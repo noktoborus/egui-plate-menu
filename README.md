@@ -227,7 +227,12 @@ by `step_in_label(text)`, or by `›` without it.
                     to empty
 ```
 
-The whole tree is scored with `nucleo-matcher` over the label, the labels above
+At the root, typing searches the whole tree. Inside an automatic group,
+it searches only that group. Ordinary submenus keep their usual search.
+If the list fits again, the search expands to all entries. The query
+and selected entry stay when the window changes size.
+
+The search scores entries with `nucleo-matcher` over the label, the labels above
 it and `search(text)`. `searchable(false)` keeps an entry out: in a flat list it
 would not say which parent it acts on. The characters that matched are
 drawn in the brightest text of the theme, in the label and in the parents; on

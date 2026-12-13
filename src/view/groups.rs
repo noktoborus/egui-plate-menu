@@ -1,6 +1,6 @@
 //! Present a flat list as submenus when the window is short.
 
-use super::{Context, MenuItem, MenuState, plate_step};
+use super::{Context, MenuItem, MenuState};
 use std::collections::HashMap;
 
 #[derive(Debug, Default)]
@@ -22,27 +22,27 @@ impl Groups {
         self.reset(&items);
         if grouped && self.eligible {
             self.flat = items;
-            state.regroup(submenus(&self.flat));
+            state.regroup(submenus(&self.flat), true);
         } else if grouped || adaptive || self.eligible {
-            state.regroup(items);
+            state.regroup(items, false);
         } else {
             state.refill(items);
         }
     }
 
-    pub(super) fn update(&mut self, context: &Context, state: &mut MenuState) -> bool {
+    pub(super) fn update(&mut self, context: &Context, state: &mut MenuState, step: f32) -> bool {
         if !self.eligible {
             return false;
         }
         let count = self.flat.len().max(state.items().len());
         let gap = context.style_of(context.theme()).spacing.item_spacing.y;
-        let height = count as f32 * plate_step(context) - gap;
+        let height = count as f32 * step - gap;
         let grouped = height > context.content_rect().height() * self.share;
         if grouped && self.flat.is_empty() {
             self.flat = state.items().to_vec();
-            state.regroup(submenus(&self.flat));
+            state.regroup(submenus(&self.flat), true);
         } else if !grouped && !self.flat.is_empty() {
-            state.regroup(std::mem::take(&mut self.flat));
+            state.regroup(std::mem::take(&mut self.flat), false);
         } else {
             return false;
         }
@@ -81,6 +81,7 @@ fn submenus(items: &[MenuItem]) -> Vec<MenuItem> {
 mod tests {
     use super::*;
     use crate::PlateMenu;
+    use crate::view::plate_step;
 
     fn items() -> Vec<MenuItem> {
         vec![
@@ -146,5 +147,56 @@ mod tests {
         menu.refill(vec![items().remove(1)]).unwrap();
         assert!(menu.level().is_empty());
         assert_eq!(menu.selected(), None);
+    }
+
+    #[test]
+    fn search_follows_the_group_and_keeps_the_selected_hit_on_resize() {
+        let context = Context::default();
+        let mut menu = PlateMenu::new().auto_group(0.1);
+        menu.open_at(items(), "three").unwrap();
+        show(&mut menu, &context, 500.0);
+        let state = menu.state.as_mut().unwrap();
+        state.push_query("two");
+        assert!(state.nothing_found());
+        state.pop_query();
+        assert_eq!(state.query(), "t");
+        assert!(state.select_id("three"));
+        assert!(!state.select_id("two"));
+        assert_eq!(state.accept().as_deref(), Some("three"));
+        show(&mut menu, &context, 1200.0);
+        let state = menu.state.as_mut().unwrap();
+        assert_eq!(state.query(), "t");
+        assert!(state.rows().iter().any(|row| row.id == "two"));
+        assert_eq!(state.accept().as_deref(), Some("three"));
+        show(&mut menu, &context, 500.0);
+        assert_eq!(menu.level(), ["odd"]);
+        let state = menu.state.as_mut().unwrap();
+        assert_eq!(state.query(), "t");
+        assert!(!state.select_id("two"));
+        assert_eq!(state.accept().as_deref(), Some("three"));
+    }
+
+    #[test]
+    fn resizing_inside_a_group_keeps_the_last_hit_visible() {
+        let context = Context::default();
+        let mut menu = PlateMenu::new().auto_group(0.5);
+        let mut entries: Vec<_> = (0..40)
+            .map(|i| MenuItem::new(format!("id{i}"), format!("Item {i}")).group("many", "Many"))
+            .collect();
+        entries.push(MenuItem::new("other", "Other").group("few", "Few"));
+        menu.open_at(entries, "id39").unwrap();
+        show(&mut menu, &context, 700.0);
+        let state = menu.state.as_mut().unwrap();
+        state.push_query("Item");
+        state.select_last();
+        show(&mut menu, &context, 700.0);
+        let shown = menu.shown;
+        show(&mut menu, &context, 300.0);
+        assert!(menu.shown < shown);
+        assert_eq!(menu.selected(), Some(menu.first + menu.shown - 1));
+        assert_eq!(
+            menu.state.as_mut().unwrap().accept().as_deref(),
+            Some("id39")
+        );
     }
 }

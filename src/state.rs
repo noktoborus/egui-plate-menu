@@ -61,6 +61,7 @@ impl Row {
 #[derive(Debug, Default, Clone)]
 pub struct MenuState {
     items: Vec<MenuItem>,
+    grouped: bool,
     path: Vec<usize>,
     selected: usize,
     /// No row is selected: the menu was opened so, and nothing has walked
@@ -75,6 +76,7 @@ impl MenuState {
     pub fn new(items: Vec<MenuItem>) -> Self {
         let mut state = Self {
             items,
+            grouped: false,
             path: Vec::new(),
             selected: 0,
             resting: false,
@@ -120,10 +122,12 @@ impl MenuState {
     }
 
     /// A change of groups moves both entries and their parents to new paths.
-    pub(crate) fn regroup(&mut self, items: Vec<MenuItem>) {
+    pub(crate) fn regroup(&mut self, items: Vec<MenuItem>, grouped: bool) {
+        let folding = grouped && !self.grouped;
         let level = self.level();
         let selected = self.selection().and_then(|i| self.rows().get(i).cloned());
         self.items = items;
+        self.grouped = grouped;
         self.path.clear();
         for parent in level.iter().rev() {
             if self.enter(parent) {
@@ -136,6 +140,13 @@ impl MenuState {
                 self.selected = 0;
                 self.resting = false;
             } else if !row.back {
+                if folding
+                    && !self.query.is_empty()
+                    && let Some(path) = path_of(&self.items, &row.id)
+                    && path.len() > 1
+                {
+                    self.path = path[..1].to_vec();
+                }
                 self.select_deep(&row.id);
             }
         }
@@ -151,9 +162,30 @@ impl MenuState {
         self.caret
     }
 
+    /// Search only the open automatic group. Row actions need paths from the root.
+    fn hits(&self, query: &str) -> Vec<crate::search::Flat> {
+        if self.grouped
+            && let Some(&index) = self.path.first()
+        {
+            let group = &self.items[index];
+            if group
+                .children
+                .first()
+                .is_some_and(|item| item.group.is_some())
+            {
+                let mut hits = search(&group.children, query);
+                for hit in &mut hits {
+                    hit.path.insert(0, index);
+                }
+                return hits;
+            }
+        }
+        search(&self.items, query)
+    }
+
     /// True while a query is typed and nothing answers it.
     pub fn nothing_found(&self) -> bool {
-        !self.query.trim().is_empty() && search(&self.items, &self.query).is_empty()
+        !self.query.trim().is_empty() && self.hits(&self.query).is_empty()
     }
 
     /// Identifiers of the levels walked into, the outermost first; none at
@@ -231,17 +263,13 @@ impl MenuState {
             return rows;
         }
 
-        rows.extend(
-            search(&self.items, &self.query)
-                .into_iter()
-                .filter_map(|hit| {
-                    let item = item_at(&self.items, &hit.path)?;
-                    let mut found = row(item, hit.path, hit.parents);
-                    found.matched_parents = hit.matched_parents;
-                    found.matched_label = hit.matched_label;
-                    Some(found)
-                }),
-        );
+        rows.extend(self.hits(&self.query).into_iter().filter_map(|hit| {
+            let item = item_at(&self.items, &hit.path)?;
+            let mut found = row(item, hit.path, hit.parents);
+            found.matched_parents = hit.matched_parents;
+            found.matched_label = hit.matched_label;
+            Some(found)
+        }));
         rows
     }
 
@@ -470,7 +498,7 @@ impl MenuState {
                 .rev()
                 .find(|&count| {
                     let prefix: String = characters[..count].iter().collect();
-                    prefix.trim().is_empty() || !search(&self.items, &prefix).is_empty()
+                    prefix.trim().is_empty() || !self.hits(&prefix).is_empty()
                 })
                 .unwrap_or(0);
             self.query = characters[..kept].iter().collect();

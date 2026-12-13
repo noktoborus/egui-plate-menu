@@ -114,6 +114,7 @@ pub struct PlateMenu {
     scrolled: f32,
     dragged: f32,
     layout: Option<Layout>,
+    measurements: Option<(Rect, f32, f32)>,
     generation: Option<String>,
     chrome: Option<Chrome>,
     search_from: Option<SearchFrom>,
@@ -177,6 +178,7 @@ impl PlateMenu {
             scrolled: 0.0,
             dragged: 0.0,
             layout: None,
+            measurements: None,
             generation: None,
             chrome: None,
             search_from: None,
@@ -404,7 +406,15 @@ impl PlateMenu {
     /// time the caller is told about it, and the modifiers of the frame after
     /// are the modifiers of another moment.
     pub fn show(&mut self, context: &Context) -> Option<Chosen> {
-        if self.groups.update(context, self.state.as_mut()?) {
+        let state = self.state.as_mut()?;
+        let step = plate_step(context);
+        let regrouped = self.groups.update(context, state, step);
+        let measurements = (context.content_rect(), context.pixels_per_point(), step);
+        if regrouped || self.measurements != Some(measurements) {
+            self.measurements = Some(measurements);
+            self.search_from = None;
+            self.rect = Rect::NOTHING;
+            self.chrome = None;
             self.layout = None;
             self.generation = None;
             self.first = 0;
